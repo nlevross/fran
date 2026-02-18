@@ -2,6 +2,8 @@ import streamlit as st
 import google.generativeai as genai
 import os
 import datetime
+import base64
+from utils import send_webhook #, send_email_with_gmail
 
 # --- PAGE CONFIGURATION ---
 st.set_page_config(
@@ -71,6 +73,19 @@ def step_0_welcome():
     st.header("Step 1: Security & Confidentiality")
     st.write("Welcome! Before we assess your business potential, please acknowledge that this conversation is for preliminary due diligence purposes.")
     
+    st.warning("""
+    **Third-Party Platform Disclaimer:** 
+    By proceeding, you acknowledge that the information provided will be processed using third-party services (including Google Gemini for analysis and Zapier for data handling). 
+    While we take steps to protect your data, please avoid sharing highly sensitive trade secrets or non-public financial identifiers.
+    """)
+
+    st.warning("""
+    **Electronic Transmission & Assumption of Risk:** 
+    You understand and agree that any personal information or corporate financial information you submit will be transmitted electronically. 
+    Electronic transmission may be subject to interception, loss, or unauthorized access despite reasonable safeguards. 
+    By proceeding, you assume all risks associated with electronic transmission and release Literal North and its service providers from liability for any unauthorized access, disclosure, or transmission errors to the extent permitted by law.
+    """)
+    
     agreed = st.radio(
         "Do you agree to the confidentiality terms?",
         ('Yes', 'No'),
@@ -78,15 +93,34 @@ def step_0_welcome():
         key="confidentiality"
     )
 
+    st.subheader("Your Contact Information")
+    contact_name = st.text_input("Your Full Name", key="contact_name")
+    applicant_email = st.text_input("Your Email Address", key="applicant_email")
+    applicant_phone = st.text_input("Your Phone Number", key="applicant_phone")
+
     if st.button("Next →", type="primary"):
-        if agreed == 'Yes':
-            st.session_state.responses['confidentiality'] = agreed
+        email_ok = "@" in applicant_email and "." in applicant_email if applicant_email else False
+        phone_digits = "".join([c for c in applicant_phone if c.isdigit()]) if applicant_phone else ""
+        phone_ok = len(phone_digits) >= 10
+
+        if agreed == 'Yes' and contact_name and applicant_email and applicant_phone and email_ok and phone_ok:
+            st.session_state.responses.update({
+                'confidentiality': agreed,
+                'contact_name': contact_name,
+                'applicant_email': applicant_email,
+                'applicant_phone': applicant_phone
+            })
             st.session_state.step = 1
             st.rerun()
         elif agreed == 'No':
             st.warning("You must agree to the confidentiality terms to proceed.")
         else:
-            st.warning("Please select an option.")
+            if not email_ok:
+                st.warning("Please enter a valid email address.")
+            elif not phone_ok:
+                st.warning("Please enter a valid phone number (at least 10 digits).")
+            else:
+                st.warning("Please select an option and complete all required fields.")
 
 def step_1_organization():
     st.header("Step 2: Organization & History")
@@ -209,8 +243,11 @@ def step_7_summary_analysis():
         Here is the data collected from the business owner:
         **Step 1: Security & Confidentiality**
         - Agreed to confidentiality: {st.session_state.responses.get('confidentiality')}
+        - Contact Name: {st.session_state.responses.get('contact_name')}
         **Step 2: Organization & History**
         - Legal Name: {st.session_state.responses.get('legal_name')}
+        - Applicant Email: {st.session_state.responses.get('applicant_email')}
+        - Applicant Phone: {st.session_state.responses.get('applicant_phone')}
         - Type of Organization: {st.session_state.responses.get('org_type')}
         - Year Founded: {st.session_state.responses.get('year_founded')}
         - Current operating units: {st.session_state.responses.get('operating_units')}
@@ -259,6 +296,47 @@ def step_7_summary_analysis():
             
             with open(report_filename, "w") as f:
                 f.write(response.text)
+
+            email_subject = f"Franchise Viability Report: {os.path.basename(report_filename)}"
+            # send_email_with_gmail(report_filename, response.text, 'nlr@literalnorth.com', email_subject)
+            
+            # --- SEND WEBHOOK ---
+            def get_secret_value(key, default=None):
+                try:
+                    return st.secrets.get(key, default)
+                except Exception:
+                    pass
+                try:
+                    import toml
+                    secrets_path = os.getenv(
+                        "STREAMLIT_SECRETS_PATH",
+                        os.path.join(os.path.dirname(__file__), ".streamlit", "secrets.toml")
+                    )
+                    if os.path.exists(secrets_path):
+                        return toml.load(secrets_path).get(key, default)
+                except Exception:
+                    return default
+                return default
+
+            webhook_url = get_secret_value("ZAPIER_WEBHOOK_URL")
+            if not webhook_url:
+                st.error("Missing ZAPIER_WEBHOOK_URL in secrets.")
+                st.stop()
+
+            report_b64 = base64.b64encode(response.text.encode("utf-8")).decode("ascii")
+            webhook_payload = {
+                "to": "nlr@literalnorth.com",
+                "subject": "New Franchise Assessment",
+                "body": response.text,
+                "attachment_filename": os.path.basename(report_filename),
+                "attachment_mime": "text/markdown",
+                "attachment_base64": report_b64,
+                "legal_name": st.session_state.responses.get('legal_name', 'Unknown'),
+                "applicant_email": st.session_state.responses.get('applicant_email', 'Unknown'),
+                "applicant_phone": st.session_state.responses.get('applicant_phone', 'Unknown'),
+                "report_filename": os.path.basename(report_filename)
+            }
+            send_webhook(webhook_url, webhook_payload)
             
             st.success("Thank you. We will be in touch. --Literal North")
             st.balloons()
