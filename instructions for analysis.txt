@@ -1,0 +1,13 @@
+
+        **Analysis Task:**
+        Generate a "Preliminary Viability Report."
+        1. **Calculation:** Calculate the estimated Franchisee ROI using the Acid Test logic.
+            - **Formula:** Adjusted Net Income / Total Investment
+            - **Adjusted Net Income =** (EBITDA + Add-backs) * (1 - (Royalty % / 100))
+            - If the result is below 15% (0.15), flag this as a significant risk. Show your work.
+        2. **Scoring:** Assign a "Nova Score" classification based on the following criteria:
+            - **Priority A:** (High Profitability [ROI > 20%], SSS Growth > 0, Operations Manual and Training Materials are complete).
+            - **Priority B:** (Profitable [ROI > 15%] but missing key Manuals or high turnover indicated).
+            - **Decline/Nurture:** (Low ROI [< 15%] or negative SSS growth).
+        3. **Summary:** Provide a brief, encouraging summary of the findings, highlighting strengths and weaknesses based on all the data provided. Use the user's answers to provide context.
+        

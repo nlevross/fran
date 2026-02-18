@@ -1,6 +1,7 @@
 import streamlit as st
 import os
 import glob
+# from utils import send_email_with_gmail
 
 # Ensure user is an admin to access this page
 if st.session_state.get("role") != "admin":
@@ -9,6 +10,27 @@ if st.session_state.get("role") != "admin":
 
 st.title("Admin Dashboard")
 st.header("Submitted Reports")
+
+# # --- TEST EMAIL BUTTON ---
+# st.header("Test Email Functionality")
+# test_email_recipient = st.text_input("Test Email Recipient", value="nlr@literalnorth.com", key="test_email_recipient")
+# if st.button("Send Test Email", type="secondary"):
+#     if test_email_recipient:
+#         test_report_content = "This is a test email from the Franchise Viability Screener Admin Dashboard."
+#         test_report_filename = "test_email.txt" # Dummy filename for attachment
+#         success = send_email_with_gmail(
+#             test_report_filename,
+#             test_report_content,
+#             test_email_recipient,
+#             "Franchise Viability Screener - Test Email"
+#         )
+#         if success:
+#             st.success(f"Test email successfully triggered to {test_email_recipient}.")
+#         else:
+#             st.error(f"Failed to send test email to {test_email_recipient}. Check console logs for details.")
+#     else:
+#         st.warning("Please enter a recipient email for the test.")
+
 
 # --- REPORT VIEWING ---
 reports_dir = "reports"
